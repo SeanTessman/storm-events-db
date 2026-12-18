@@ -20,7 +20,7 @@ database, checks the data, and answers three research questions:
 
 ## Rebuild everything from scratch
 
-Run these commands a Linux server:
+Run these commands:
 
 ```bash
 python3 -m venv .venv
