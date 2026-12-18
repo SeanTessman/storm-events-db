@@ -31,10 +31,6 @@ python3 scripts/download_data.py --start 2021 --end 2025
 python3 scripts/clean_load.py                              # builds data/storm_events.db, then runs the checks
 ```
 
-`clean_load.py` rebuilds the database from `schema.sql` each time, prints 
-every cleaning step with the number of rows it changed, and then runs the 13
-data checks in `scripts/check_data.py`.
- The checks can also be run alone with `python3 scripts/check_data.py`.
 
 Then run the queries and the index demonstration:
 
