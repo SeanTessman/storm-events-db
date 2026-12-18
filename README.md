@@ -38,9 +38,6 @@ Then run the queries and the index demonstration:
 python3 scripts/run_queries.py      # runs queries.sql, creates indexes, writes output/query_report.txt
 ```
 
-`run_queries.py` shows `EXPLAIN QUERY PLAN` for two queries
-before and after creating the indexes in `indexes.sql`, saves each query's
-result to `output/queries/<name>.csv`, and tests the lookup function.
 
 To look up events:
 
