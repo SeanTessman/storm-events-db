@@ -1,4 +1,4 @@
-# U.S. Storm Events, 2021–2025: A SQLite Database and Analysis
+# U.S. Storm Events, 2021–2025: 
 
 Final project for STAT 3205
 
