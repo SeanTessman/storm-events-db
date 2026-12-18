@@ -1,6 +1,7 @@
 # U.S. Storm Events, 2021–2025: A SQLite Database and Analysis
 
 Final project for STAT 3205
+
 Sean Tessman
 
 This project downloads NOAA's [Storm Events Database](https://www.ncei.noaa.gov/access/storm-events-database/)
