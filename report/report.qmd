@@ -1,0 +1,372 @@
+---
+title: "U.S. Storm Events, 2021–2025"
+subtitle: "STAT 3205 Final Project"
+author: "Sean Tessman"
+date: today
+date-format: "MMMM D, YYYY"
+format:
+  typst:
+    papersize: us-letter
+    margin:
+      x: 1in
+      y: 0.9in
+    fontsize: 11pt
+    section-numbering: "1.1"
+    include-in-header:
+      - text: |
+          #show table: set text(size: 9pt)
+          #show figure.caption: set text(size: 9.5pt)
+bibliography: references.bib
+execute:
+  echo: false
+  warning: false
+jupyter: python3
+---
+
+```{python}
+#| label: setup
+import json
+import re
+import sqlite3
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from IPython.display import Markdown
+
+ROOT = Path("..").resolve()
+FIG = "../output/figures"
+TAB = ROOT / "output" / "tables"
+con = sqlite3.connect(ROOT / "data" / "storm_events.db")
+summary = json.loads((ROOT / "data" / "load_summary.json").read_text())
+
+
+def one(sql):
+    return con.execute(sql).fetchone()[0]
+
+
+def n(x, d=0):
+    """Number with thousands separators, for inline text."""
+    return Markdown(f"{x:,.{d}f}")
+
+
+def cell(v, col):
+    """Format one table cell: thousands separators, one decimal for fractions."""
+    if col.lower().startswith("year") or isinstance(v, str):
+        return str(v).replace("$", "\\$")
+    if isinstance(v, (int, np.integer)):
+        return f"{v:,}"
+    if isinstance(v, (float, np.floating)):
+        return f"{v:,.1f}"
+    return str(v)
+
+
+def md_table(df, align=None):
+    """Render a DataFrame as a Markdown pipe table (no extra packages needed)."""
+    cols = list(df.columns)
+    align = align or ["l"] + ["r"] * (len(cols) - 1)
+    rule = {"l": ":---", "r": "---:", "c": ":---:"}
+    lines = ["| " + " | ".join(c.replace("$", "\\$") for c in cols) + " |",
+             "| " + " | ".join(rule[a] for a in align) + " |"]
+    for row in df.itertuples(index=False):        
+        lines.append("| " + " | ".join(cell(v, c) for v, c in zip(row, cols)) + " |")
+    return "\n".join(lines)
+
+
+n_events = one("SELECT COUNT(*) FROM events")
+n_episodes = one("SELECT COUNT(*) FROM episodes")
+n_fatal = one("SELECT COUNT(*) FROM fatalities")
+n_loc = one("SELECT COUNT(*) FROM event_locations")
+deaths = one("SELECT SUM(deaths_direct + deaths_indirect) FROM events")
+injuries = one("SELECT SUM(injuries_direct + injuries_indirect) FROM events")
+damage_b = one("SELECT SUM(COALESCE(damage_property,0) + COALESCE(damage_crops,0)) FROM events") / 1e9
+
+cat = pd.read_sql("""
+    SELECT t.category, SUM(e.deaths_direct + e.deaths_indirect) AS deaths,
+           SUM(COALESCE(e.damage_property,0) + COALESCE(e.damage_crops,0)) / 1e9 AS damage_b
+    FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id
+    GROUP BY t.category""", con).set_index("category")
+heat_deaths = int(cat.loc["Heat", "deaths"])
+heat_pct = 100 * heat_deaths / deaths
+trop_b = cat.loc["Tropical", "damage_b"]
+trop_pct = 100 * trop_b / damage_b
+
+t1 = pd.read_csv(TAB / "table1_top_event_types.csv")
+t2 = pd.read_csv(TAB / "table2_seasonality_by_region.csv").set_index("region")
+t3 = pd.read_csv(TAB / "table3_tornado_ef_by_year.csv")
+t4 = pd.read_csv(TAB / "table4_tornado_states.csv")
+by_cat_year = pd.read_csv(TAB / "q1_category_by_year.csv")
+heat_by_year = by_cat_year[by_cat_year.category == "Heat"].set_index("year").deaths
+flood_by_year = by_cat_year[by_cat_year.category == "Flood"].set_index("year").deaths
+dmg_by_year = by_cat_year.groupby("year").damage_busd.sum()
+
+tor_total = int(t3.iloc[-1]["total"])
+tor_ef2 = float(t3.iloc[-1]["pct_EF2_plus"])
+tor_efu_pct = 100 * int(t3.iloc[-1]["EFU"]) / tor_total
+tor_weak_pct = 100 * (int(t3.iloc[-1]["EF0"]) + int(t3.iloc[-1]["EF1"]) + int(t3.iloc[-1]["EFU"])) / tor_total
+tor_2024 = int(t3.set_index("year").loc["2024", "total"])
+
+loc_counts = pd.read_sql("""
+    SELECT s.location_type, COUNT(*) AS n FROM events e
+    JOIN episodes p ON p.episode_id = e.episode_id
+    JOIN states s ON s.state_fips = p.state_fips GROUP BY s.location_type""", con).set_index("location_type").n
+n_water, n_territory = int(loc_counts["Water"]), int(loc_counts["Territory"])
+xheat_fatal_pct = 100 * one("""SELECT AVG(e.deaths_direct + e.deaths_indirect > 0) FROM events e
+    JOIN event_types t ON t.event_type_id = e.event_type_id WHERE t.event_type = 'Excessive Heat'""")
+
+qr = (ROOT / "output" / "query_report.txt").read_text()
+times = [float(x) for x in re.findall(r"\(([\d.]+) ms per run\)", qr)]
+```
+
+**AI declaration -**
+
+I declare that no generative AI tools were used in any part of this project, including the code, the analysis, and the report.
+
+**Signature**: Sean Tessman
+
+# Executive Summary {.unnumbered}
+
+**Abstract.** NOAA's Storm Events Database contains records of significant U.S. weather events with their location, time, casualties and damage. I've loaded the 2021–2025 files into a cleaned, normalized SQLite database with `{python} n(n_events)` events, `{python} n(n_episodes)` storm episodes and `{python} n(n_fatal)` fatality records. I posed the questions of which hazards do the most damage, how does storm activity vary by month and by region, and where do tornadoes occur and how strong are they? Then, I utilized the database to explore and answer these questions. Some of my findings include:
+
+- **Heat is the deadliest weather hazard -**
+
+  - Heat caused `{python} n(heat_deaths)` of the `{python} n(deaths)` storm-related deaths (`{python} n(heat_pct)`%), which was more than floods, tornadoes, and hurricanes combined. Heat led in every year, and peaked at `{python} n(heat_by_year[2023])` deaths in 2023.
+
+- **Damage is driven by a few large accounts-**
+
+  - Tropical systems account for `{python} n(trop_pct)`% of the \$`{python} n(damage_b, 1)`bn in reported damage. The two single events that proved to be the most costly were the 2022 hurricane Ian in Florida and the 2023 Maui wildfire.
+
+- **Storm activity can have a seasonal pattern, but it varies by location -**
+
+  - Weather events peak in July in the Midwest, Northeast, and West, but peak in May in the South. The Northeast has the majority of event concentration in June through August, at (`{python} n(t2.loc["Northeast", "Summer (Jun–Aug)"])`%, and the west has the least summer concentration, where (`{python} n(t2.loc["West", "Winter (Dec–Feb)"])`% occur in the winter instead.
+
+- **Most tornadoes have weaker ratings -**
+
+  - Of `{python} n(tor_total)` tornadoes, `{python} n(tor_ef2, 1)`% were rated EF2 or stronger, and only one was rated an EF5. Texas had the most tornadoes at `{python} n(int(t4.iloc[0]["tornadoes"]))`, then followed by Illinois and Mississippi.
+
+```{python}
+#| label: tbl-exec
+#| tbl-cap: "The four deadliest event types, 2021–2025 (damage: reported property + crop, millions of nominal US dollars)."
+#| output: asis
+ex = t1.head(4)[["event_type", "events", "deaths", "injuries", "damage_musd"]].copy()
+ex.columns = ["Event type", "Events", "Deaths", "Injuries", "Damage ($M)"]
+print(md_table(ex))
+```
+
+{{< pagebreak >}}
+
+# Introduction And Research Questions
+
+The NWS record storms and other significant weather in Storm Data. NOAA's National Centers for Environmental Information (NCEI) publishes these records as the Database. The data is organized where each record is one event, such as a tornado, a flash flood, a heat wave, and each event is in one county or forecast zone. Events are also grouped into episodes, with each as a single storm system. This project takes the 2021-2025 bulk files and builds a reproducible SQLite database from them, and uses that to answer the following questions:
+
+1.  **Harm:**
+
+Which types of event are the most deadly, in terms of deaths, injuries and damage and has that changed from 2021 to 2025?
+
+2.  **Seasonality:**
+
+How do the event counts vary by month, and if so, is the pattern any different between the four U.S. Census regions?
+
+3.  **Tornadoes:**
+
+Which states have the most tornadoes and how are tornadoe stregnths distributed across the Enhanced Fujita (EF) scale?
+
+# Data
+
+NCEI publish three gzipped CSV files per year [@noaa_bulkformat]: details (one row per event, 51 columns), fatalities (one row per person killed) and locations (latitude/longitude points along the path of the event). I used the five most recent complete years, 2021 to 2025, within these files. The download script parses the NCEI directory listing and uses a regular expression to match the file names, so it doesn't rely on the creation date in the name. This is important as NCEI currently publishes two or three versions of each year (e.g. `c20260323`, `c20261118` and `c20261119` for 2023). The script takes the most recent version of each file and records its name, size and SHA-256 checksum. All 15 files that were utilized are version `c20261119`, in Apendix A. The raw files contain `{python} n(summary["raw_details_rows"])` events, `{python} n(summary["raw_fatality_rows"])` fatality records and `{python} n(summary["raw_location_rows"])` location points.
+
+# Database Design
+
+![Entity-relationship diagram (crow's foot notation), showing keys and a few main columns. PK = primary key, FK = foreign key, UK = unique. The full diagram with every column, and the stand-alone `source_files` table, is @fig-erd-full in Appendix A.](../docs/erd_keys.png){#fig-erd width="100%"}
+
+@fig-erd shows the schema where `schema.sql` defines it with primary keys, foreign keys, `NOT NULL`, and `CHECK` constraints. The design then asks which columns of the 51-column details file actually describe the event, and which describe something else:
+
+- **Episode-level columns move to `episodes`.** I checked every episode, and found that `STATE`, `STATE_FIPS`, and the forecast office `WFO` are identical for all events in the same episode, and so is `EPISODE_NARRATIVE` in 99.9% of episodes. These columns depend on `EPISODE_ID`, not on `EVENT_ID`. Storing them on every event row is a transitive dependency (event → episode → state), which third normal form (3NF) rules out, so they are stored once per episode.
+- **Repeated names move to lookup tables.** The state name depends only on its FIPS code, so names live once in `states`. That table also labels each location as a State, District, Territory, or Water body and assigns each to its respective Census region. The 54 event-type names move to `event_types`, which also stores the NWS county/zone/marine designator [@nws_10_1605] and a broader category (Heat, Flood, Convective, …) used to group results.
+- **Tornado-only columns move to `tornadoes`.** The eight `TOR_*` columns (EF rating, path length and width, and the next county or forecast office a tornado crossed into) are empty for 97.6% of events. Because of this, a one-to-zero-or-one `tornadoes` table removes those empty columns.
+- **Derived and constant columns are dropped.** `YEAR`, `MONTH_NAME`, `BEGIN_YEARMONTH`, `BEGIN_DAY`, `BEGIN_TIME`, and their `END_*` counterparts repeat the full begin/end datetimes, so keeping both copies would allow them to disagree. `DATA_SOURCE` is the another constant colum that is only populated with "`CSV,"` so it was dropped from the data. In the other files, the date parts, `EPISODE_ID`, and the degrees-minutes coordinates `LAT2`/`LON2` are repetitive with information in other columns.
+
+# Cleaning And Loading
+
+`scripts/clean_load.py` reads the raw files as text, cleans them, rebuilds the database from `schema.sql`, and loads each table with `DataFrame.to_sql`. Each step then prints how many rows it changed. The decisions that were made to resolve each issue are summarized in table 2, and Appendix B has the full list.
+
+| Issue | Decision and reason |
+|:-----------------------------------|:-----------------------------------|
+| Damage as text (`10.00K`, `1.5M`, `2B`) | Converted L/M/B text to dollars, also blanks stay blank, not \$0. This means that nobody gave a blank an estimate, not that there was no damage. Also, about 22% of events have no estimate. |
+| Dates such as `25-OCT-23 02:30:00` | This changed dates like '25-OCT-23' to the 2023-10-25 format. That format sorts in the right order, so the script can also check that each two-digit year matches the `YEAR` column. |
+| Time zones (`CST-6`, `CDT-5`, `GST10`, …) | This saved each time zone as a number of hours off UTC, and added start and end times within UTC. That puts every event on one clock. |
+| Bodies of water and territories in `STATE` | This kept water and territory events, and labeled them. `{python} n(n_water)` are on lakes or coastal waters, and `{python} n(n_territory)` are in territories. They are real events, but state-level results only use the 50 states plus DC. |
+| Duplicate reports | This dropped`{python} n(summary["duplicate_events_dropped"])` events that matched another event in every column except `EVENT_ID`, along with thier location rows. if one copy has a fatality record, that's the one that is kept. Duplicates would count the same event twice. So, keeping the fatality copy means no deaths get lost. |
+| Conflicting episode narratives | For the 34 episodes that had edited or cut-off copies of their narrative, this kept the longest version. So, each episode needs one narrative, and the longest version has the most detail. |
+
+# Data Checks, Queries, And Indexes
+
+After loading, `scripts/check_data.py` runs 13 `assert` checks and stops with a message if any fails. Each check can fail on bad data an example being, the event row count must equal the raw count minus the duplicates removed. No fatality may point to a missing event, and no damage value may be negative or exceed \$100 billion, which would signal a K/M/B mix-up. In addition, no event may end before it begins, so the UTC times must agree with each other. Also, tornado events and `tornadoes` rows must match, and Appendix D lists all 13. One inconsistency inside the data is that the details file's `DEATHS_DIRECT` sums to 4,337, while the fatalities file lists 4,350 direct deaths.
+
+`queries.sql` contains nine commented queries, including multi-table JOINs, GROUP BY aggregations, and two subqueries. One of these queries finds the states with more tornadoes than the state average. Also, a parameterized function called `lookup_events()` finds events by any combination of state, county or zone, event type, and year. User input is passed only through SQL placeholders, so an input like "Texas" is just a state name that matches nothing in the dropped table events. Four indexes are created in `indexes.sql`, because `EXPLAIN QUERY PLAN` [@sqlite] shows that, without an index, counting the 2024 tornadoes would scan the full `events` table. When utilizing `idx_events_type_begin`, the time to run the query was reduced from about 140ms to 5.4 ms on my laptop because SQLite can search the index on event type and date. Appendix E demonstrates this.
+
+# Results
+
+## Which Hazards Do The Most Harm?
+
+```{python}
+#| label: tbl-top
+#| tbl-cap: "Top 10 event types by deaths (direct + indirect), 2021–2025. Damage is reported property + crop damage, millions of nominal U.S. dollars."
+#| output: asis
+tt = t1.copy()
+tt.columns = ["Event type", "Category", "Events", "Deaths", "Injuries", "Damage ($M)", "Deaths per 1,000 events"]
+print(md_table(tt, ["l", "l", "r", "r", "r", "r", "r"]))
+```
+
+![Deaths by event type, 2021–2025. *Indirect* deaths are those the event contributed to without directly causing, such as a car crash on an icy road.](../output/figures/fig1_deaths_by_event_type.png){#fig-deaths width="82%"}
+
+The hazard with the highest number of deaths is Heat (see in @fig-deaths, @tbl-top). Excessive Heat and Heat together account for `{python} n(heat_deaths)` deaths, which is `{python} n(heat_pct)`% of the `{python} n(deaths)` deaths in the database. Even when looking at flash floods, tornadoes, rip currents, and hurricanes, they still come in lower after combining all the total deaths. Heat events are common than some of these other natural disasters, and will cover a larger forecast zone, where something like a wild fire could be in just one specific area. Even though excessive heat did not have the largest amount of events, it did have the largest number of deaths among the other event types, and was a lot more evenly split between direct and indirect causes of death. Even though thunderstorm wind is the most frequent event type (`{python} n(int(t1.set_index("event_type").loc["Thunderstorm Wind", "events"]))` events), it caused only 2 deaths per 1,000 events. Then, looking at rip currents, they are more infrequent than the other event types but is seemingly much more deadly, with about 0.76 deaths per event when reported. Every year, heat was the top cause of death, though its toll varied widely, from `{python} n(heat_by_year[2023])` in 2023, to `{python} n(heat_by_year[2025])` in 2025. Flood deaths climbed from `{python} n(flood_by_year[2023])` in 2023, to `{python} n(flood_by_year[2025])` in 2025 (Appendix C, @fig-deaths-year).
+
+![Reported property + crop damage by event category and year (USD).](../output/figures/fig2_damage_by_category_year.png){#fig-damage width="82%"}
+
+When looking at reported cost of damage, convective was one of the lowest contributors in 2021 and 2022, but seemed to report the most cost of damage in this category in 2023 (@fig-damage). Tropical systems account for `{python} n(trop_pct)`% of the \$`{python} n(damage_b, 1)` billion total, and there were only a few events each year that contributed to this, such as Hurricane Ian in 2022 (\$7.0 billion in coastal Lee County, Florida, alone) and the Maui wildfire in 2023 (\$5.5 billion). Reported damage in 2025 was only \$`{python} n(dmg_by_year[2025], 1)` billion, because no hurricane damage appears in the 2025 records.
+
+## How Does Storm Activity Vary Through The Year?
+
+![Share of each region's events that begin in each month (50 states + DC).](../output/figures/fig4_seasonality_by_region.png){#fig-season width="82%"}
+
+```{python}
+#| label: tbl-season
+#| tbl-cap: "Seasonality of storm events by Census region: total events, peak month, and the percentage of the region's events in each season."
+#| output: asis
+ts = t2.reset_index()[["region", "events", "peak_month", "peak_month_pct",
+                       "Winter (Dec–Feb)", "Spring (Mar–May)", "Summer (Jun–Aug)", "Fall (Sep–Nov)"]]
+ts.columns = ["Region", "Events", "Peak month", "% in peak", "% Winter", "% Spring", "% Summer", "% Fall"]
+print(md_table(ts, ["l", "r", "c", "r", "r", "r", "r", "r"]))
+```
+
+To compare regions of different sizes, @fig-season plots the 'share' of each region's events in every month. Most regions peak in late spring or summer, excluding the West, when convective storms, such as thunderstorm wind, hail, and tornadoes, dominate and all of them are the quietest in fall (which is also supported by Appendix C, @fig-heatmap). The South peaks earliest, in May, with a long spring season. In the Northeast, `{python} n(t2.loc["Northeast", "peak_month_pct"])`% of events happen in July alone and `{python} n(t2.loc["Northeast", "Summer (Jun–Aug)"])`% in summer, which makes for the sharpest peak of any region. In the West, mountain snow and wind keeps its region's peak around the winter months like December through February, with about `{python} n(t2.loc["West", "Winter (Dec–Feb)"])`% of its events in winter (@tbl-season). The West seems to have a close second peak in events in the summer, with 30% of it's events happening in these months.
+
+## Where Do Tornadoes Occur, And How Strong Are They?
+
+![Tornadoes by state, 2021–2025, for the 15 states with the most. Labels give the total and the share rated EF2 or stronger.](../output/figures/fig6_tornadoes_by_state.png){#fig-tor-state width="80%"}
+
+```{python}
+#| label: tbl-ef
+#| tbl-cap: "Tornadoes by EF rating and year. EFU = unrated (not enough damage evidence to assign a rating)."
+#| output: asis
+te = t3.copy()
+te.columns = ["Year", "EF0", "EF1", "EF2", "EF3", "EF4", "EF5", "EFU", "Total", "% EF2+"]
+print(md_table(te))
+```
+
+The database records `{python} n(tor_total)` tornadoes, `{python} n(tor_2024)` of them in 2024 alone. Texas had the most with 619 tornadoes (@fig-tor-state), followed by Illinois, Mississippi, Oklahoma, and Alabama. Also, Texas had the most tornadoes ranked in the EF2+ category, which is a grouping of the strongest tornadoes. Among the top 15 states, the share of strong tornadoes ranges from 5% in Minnesota to 21% in Arkansas. The state with the most deaths due to tornadoes was Kentucky with 97 deaths (Appendix C, Table 6), but nearly 9 in 10 tornadoes (about `{python} n(tor_weak_pct)`%) were rated EF0, EF1, or left unrated (@tbl-ef). The mix was stable from year to year, with 11% to 14% rated EF2 or higher (Appendix C, Figure 9), and only one EF5 occurred in 2025 (Table 4).
+
+# Limitations And Ethics
+
+**Limits of the data -**
+
+The Storm Data is built from reports by spotters, emergency managers, the public, and media, so it has the potential to be biased or inaccurate. Weak tornadoes and other short-lived events are more likely to be reported where more people live [@anderson2007]. That means state totals could be skewed by population and observer networks along with the weather itself, and I did not adjust for this. The damage cost figures are rough estimates entered by NWS staff, in nominal dollars with no inflation adjustment, and missing estimates are left out of totals entirely, which causes limitations in this part of the data. The event counts by type also follow NWS reporting rules, where one heat wave covering many forecast zones becomes many "events," so per-event comparisons across types can be misleading. Finally, five years is a short time period, and a single hurricane or heat wave can create an outlier and skew a year's total. Lastly, another limitation of the data is that NCEI revises past years (the 2023 file has three versions), so 2025 figures, in particular, may change in the future.
+
+**Ethics and privacy -**
+
+One ethical concern is that the fatalities file records the date, age, sex, and location type for each real person who died. Many of these deaths happened in small counties and would have been reported on the local news, so a person could sometimes be identified by combining these fields, which impedes on privacy. Throughout this report, to address this concern, I only presented fatality data aggregated by event type and location category, not individual records. The database keeps every fatality record together, rather than "cleaning" any away, because each row is a person.
+
+{{< pagebreak >}}
+
+# Appendix {.unnumbered}
+
+## A. Data Files And Versions {.unnumbered}
+
+```{python}
+#| label: tbl-files
+#| tbl-cap: "NCEI files loaded (from the `source_files` table). File names follow `StormEvents_{type}-ftp_v1.0_d{year}_c{date}.csv.gz`; each file's SHA-256 checksum is stored in the database and in data/raw/MANIFEST.csv."
+#| output: asis
+sf = pd.read_sql("""SELECT file_type, data_year, creation_date, rows_in_file
+                    FROM source_files ORDER BY file_type, data_year""", con)
+sf.columns = ["File type", "Year", "NCEI creation date", "Rows"]
+print(md_table(sf, ["l", "r", "r", "r"]))
+```
+
+The database tables and their row counts after cleaning: `states` 69, `event_types` 55, `episodes` `{python} n(n_episodes)`, `events` `{python} n(n_events)`, `tornadoes` `{python} n(tor_total)`, `fatalities` `{python} n(n_fatal)`, `event_locations` `{python} n(n_loc)`, `source_files` 15.
+
+**Code.** All code is in the Git repository; `README.md` gives the exact commands to rebuild everything. The pipeline is:
+
+1.  `scripts/download_data.py` downloads the newest version of each file and writes `data/raw/MANIFEST.csv`.
+2.  `scripts/clean_load.py` runs `schema.sql`, cleans and loads every table, then runs `scripts/check_data.py`.
+3.  `scripts/run_queries.py` runs `queries.sql`, creates the indexes in `indexes.sql` with the `EXPLAIN QUERY PLAN` comparison, and tests `lookup_events()` (in `scripts/lookup.py`).
+4.  `scripts/make_figures.py` makes every figure and table in this report from SQL queries (pandas [@pandas], matplotlib [@matplotlib]).
+5.  `report/report.qmd` is rendered with Quarto.
+
+![Full entity-relationship diagram, with every column and constraint in `schema.sql`. `source_files` records which NCEI file versions were loaded and has no relationships.](../docs/erd.png){#fig-erd-full width="62%"}
+
+## B. All Cleaning Steps, As Logged By The Loading Script {.unnumbered}
+
+```{python}
+#| output: asis
+for i, line in enumerate(summary["cleaning_log"], 1):
+    print(f"{i}. {line.replace('$', chr(92) + '$')}")
+```
+
+## C. Additional Figures And Tables {.unnumbered}
+
+![Deaths (direct + indirect) by event category and year.](../output/figures/fig3_deaths_by_category_year.png){#fig-deaths-year width="80%"}
+
+![Events by category and month, 50 states + DC, 2021–2025. Cell labels are thousands of events; blank cells have fewer than 100.](../output/figures/fig5_category_by_month_heatmap.png){#fig-heatmap width="85%"}
+
+![Share of tornadoes in each EF rating, by year.](../output/figures/fig7_ef_scale_by_year.png){#fig-ef-year width="80%"}
+
+![Where people died, by event category: each row shows the share of that category's fatality records at each location type (nine most common shown). Includes direct and indirect deaths.](../output/figures/fig8_fatality_location_heatmap.png){#fig-fatal-loc width="88%"}
+
+```{python}
+#| label: tbl-tor-states
+#| tbl-cap: "Tornadoes in the 15 states with the most: count, number and share rated EF2+, deaths, and reported property damage (millions of nominal US$)."
+#| output: asis
+t4b = t4.copy()
+t4b["state_name"] = t4b.state_name.str.title()
+t4b.columns = ["State", "Tornadoes", "EF2+", "% EF2+", "Deaths", "Damage ($M)"]
+print(md_table(t4b))
+```
+
+```{python}
+#| label: tbl-costliest
+#| tbl-cap: "The 10 single events with the largest reported property damage."
+#| output: asis
+t5 = pd.read_csv(TAB / "table5_costliest_events.csv")
+t5["state"] = t5.state.str.title()
+t5["county_or_zone"] = t5.county_or_zone.str.title().str.slice(0, 38)
+t5["event_type"] = t5.event_type.str.replace(" (Typhoon)", "", regex=False)
+t5.columns = ["Date", "Event type", "State", "County / zone", "Damage ($M)", "Deaths"]
+print(md_table(t5, ["l", "l", "l", "l", "r", "r"]))
+```
+
+```{python}
+#| label: tbl-overview
+#| tbl-cap: "Events, episodes, fatality records, and the share of events with a property-damage estimate, by year."
+#| output: asis
+t6 = pd.read_csv(TAB / "table6_data_overview.csv")
+t6.columns = ["Year", "Events", "Episodes", "Fatality records", "% with damage estimate"]
+print(md_table(t6))
+```
+
+## D. Data Checks {.unnumbered}
+
+1.  Rows in `events` = raw details rows − duplicates dropped.
+2.  The per-file row counts stored in `source_files` sum to the raw details rows read.
+3.  Every raw fatality row was loaded.
+4.  Every raw location row was loaded, except those of dropped duplicate events.
+5.  No fatality refers to an event that does not exist (explicit `LEFT JOIN`).
+6.  `PRAGMA foreign_key_check` reports no violations in any table.
+7.  No damage value is negative or above \$100 billion (catches K/M/B mix-ups).
+8.  No event ends before it begins.
+9.  Every event begins within the downloaded years.
+10. Every UTC time equals the local time minus the stored UTC offset.
+11. The number of tornado events equals the number of rows in `tornadoes`.
+12. Every episode has at least one event.
+13. No two events are still identical in every column except `event_id`.
+
+{{< pagebreak >}}
+
+## E. Index Demonstration {.unnumbered}
+
+```{python}
+#| output: asis
+block = qr.split("QUERIES (results")[0].split("before and after", 1)[1]
+block = "\n".join(l for l in block.splitlines() if not set(l.strip()) <= {"="}).strip()
+print("```text\n" + block + "\n```")
+```

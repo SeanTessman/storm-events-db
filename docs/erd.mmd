@@ -1,0 +1,98 @@
+erDiagram
+    STATES ||--o{ EPISODES : "has"
+    EPISODES ||--|{ EVENTS : "contains"
+    EVENT_TYPES ||--o{ EVENTS : "classifies"
+    EVENTS ||--o| TORNADOES : "details"
+    EVENTS ||--o{ FATALITIES : "caused"
+    EVENTS ||--o{ EVENT_LOCATIONS : "located at"
+
+    STATES {
+        INTEGER state_fips PK
+        TEXT state_name UK "NOT NULL"
+        TEXT state_abbr
+        TEXT location_type "NOT NULL"
+        TEXT census_region
+    }
+    EVENT_TYPES {
+        INTEGER event_type_id PK
+        TEXT event_type UK "NOT NULL"
+        TEXT nws_designator "NOT NULL"
+        TEXT category "NOT NULL"
+    }
+    EPISODES {
+        INTEGER episode_id PK
+        INTEGER state_fips FK "NOT NULL"
+        TEXT wfo "NOT NULL"
+        TEXT episode_narrative
+    }
+    EVENTS {
+        INTEGER event_id PK
+        INTEGER episode_id FK "NOT NULL"
+        INTEGER event_type_id FK "NOT NULL"
+        TEXT cz_type "NOT NULL"
+        INTEGER cz_fips "NOT NULL"
+        TEXT cz_name "NOT NULL"
+        TEXT begin_datetime "NOT NULL"
+        TEXT end_datetime "NOT NULL"
+        INTEGER utc_offset_hours "NOT NULL"
+        TEXT begin_datetime_utc "NOT NULL"
+        TEXT end_datetime_utc "NOT NULL"
+        INTEGER injuries_direct "NOT NULL"
+        INTEGER injuries_indirect "NOT NULL"
+        INTEGER deaths_direct "NOT NULL"
+        INTEGER deaths_indirect "NOT NULL"
+        REAL damage_property
+        REAL damage_crops
+        TEXT source
+        REAL magnitude
+        TEXT magnitude_type
+        TEXT flood_cause
+        INTEGER hurricane_category
+        REAL begin_range
+        TEXT begin_azimuth
+        TEXT begin_location
+        REAL end_range
+        TEXT end_azimuth
+        TEXT end_location
+        REAL begin_lat
+        REAL begin_lon
+        REAL end_lat
+        REAL end_lon
+        TEXT event_narrative
+    }
+    TORNADOES {
+        INTEGER event_id PK, FK
+        TEXT ef_scale "NOT NULL"
+        REAL length_miles
+        REAL width_yards
+        TEXT other_wfo
+        TEXT other_cz_state
+        INTEGER other_cz_fips
+        TEXT other_cz_name
+    }
+    FATALITIES {
+        INTEGER fatality_id PK
+        INTEGER event_id FK "NOT NULL"
+        TEXT fatality_type "NOT NULL"
+        TEXT fatality_date
+        INTEGER age
+        TEXT sex
+        TEXT location
+    }
+    EVENT_LOCATIONS {
+        INTEGER event_id PK, FK
+        INTEGER location_index PK
+        REAL range_miles
+        TEXT azimuth
+        TEXT location
+        REAL latitude "NOT NULL"
+        REAL longitude "NOT NULL"
+    }
+    SOURCE_FILES {
+        TEXT file_name PK
+        TEXT file_type "NOT NULL"
+        INTEGER data_year "NOT NULL"
+        TEXT creation_date "NOT NULL"
+        TEXT sha256 "NOT NULL"
+        INTEGER rows_in_file "NOT NULL"
+    }

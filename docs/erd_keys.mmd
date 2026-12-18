@@ -1,0 +1,47 @@
+erDiagram
+    direction LR
+    STATES ||--o{ EPISODES : "has"
+    EPISODES ||--|{ EVENTS : "contains"
+    EVENT_TYPES ||--o{ EVENTS : "classifies"
+    EVENTS ||--o| TORNADOES : "details"
+    EVENTS ||--o{ FATALITIES : "caused"
+    EVENTS ||--o{ EVENT_LOCATIONS : "located at"
+
+    STATES {
+        INTEGER state_fips PK
+        TEXT state_name UK
+        TEXT location_type
+        TEXT census_region
+    }
+    EVENT_TYPES {
+        INTEGER event_type_id PK
+        TEXT event_type UK
+        TEXT category
+    }
+    EPISODES {
+        INTEGER episode_id PK
+        INTEGER state_fips FK
+        TEXT wfo
+    }
+    EVENTS {
+        INTEGER event_id PK
+        INTEGER episode_id FK
+        INTEGER event_type_id FK
+        TEXT begin_datetime
+        INTEGER deaths_direct
+        REAL damage_property
+    }
+    TORNADOES {
+        INTEGER event_id PK, FK
+        TEXT ef_scale
+    }
+    FATALITIES {
+        INTEGER fatality_id PK
+        INTEGER event_id FK
+        TEXT location
+    }
+    EVENT_LOCATIONS {
+        INTEGER event_id PK, FK
+        INTEGER location_index PK
+        REAL latitude
+    }

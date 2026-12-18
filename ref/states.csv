@@ -1,0 +1,70 @@
+state_fips,state_name,state_abbr,location_type,census_region
+1,ALABAMA,AL,State,South
+2,ALASKA,AK,State,West
+4,ARIZONA,AZ,State,West
+5,ARKANSAS,AR,State,South
+6,CALIFORNIA,CA,State,West
+8,COLORADO,CO,State,West
+9,CONNECTICUT,CT,State,Northeast
+10,DELAWARE,DE,State,South
+11,DISTRICT OF COLUMBIA,DC,District,South
+12,FLORIDA,FL,State,South
+13,GEORGIA,GA,State,South
+15,HAWAII,HI,State,West
+16,IDAHO,ID,State,West
+17,ILLINOIS,IL,State,Midwest
+18,INDIANA,IN,State,Midwest
+19,IOWA,IA,State,Midwest
+20,KANSAS,KS,State,Midwest
+21,KENTUCKY,KY,State,South
+22,LOUISIANA,LA,State,South
+23,MAINE,ME,State,Northeast
+24,MARYLAND,MD,State,South
+25,MASSACHUSETTS,MA,State,Northeast
+26,MICHIGAN,MI,State,Midwest
+27,MINNESOTA,MN,State,Midwest
+28,MISSISSIPPI,MS,State,South
+29,MISSOURI,MO,State,Midwest
+30,MONTANA,MT,State,West
+31,NEBRASKA,NE,State,Midwest
+32,NEVADA,NV,State,West
+33,NEW HAMPSHIRE,NH,State,Northeast
+34,NEW JERSEY,NJ,State,Northeast
+35,NEW MEXICO,NM,State,West
+36,NEW YORK,NY,State,Northeast
+37,NORTH CAROLINA,NC,State,South
+38,NORTH DAKOTA,ND,State,Midwest
+39,OHIO,OH,State,Midwest
+40,OKLAHOMA,OK,State,South
+41,OREGON,OR,State,West
+42,PENNSYLVANIA,PA,State,Northeast
+44,RHODE ISLAND,RI,State,Northeast
+45,SOUTH CAROLINA,SC,State,South
+46,SOUTH DAKOTA,SD,State,Midwest
+47,TENNESSEE,TN,State,South
+48,TEXAS,TX,State,South
+49,UTAH,UT,State,West
+50,VERMONT,VT,State,Northeast
+51,VIRGINIA,VA,State,South
+53,WASHINGTON,WA,State,West
+54,WEST VIRGINIA,WV,State,South
+55,WISCONSIN,WI,State,Midwest
+56,WYOMING,WY,State,West
+96,VIRGIN ISLANDS,VI,Territory,
+97,AMERICAN SAMOA,AS,Territory,
+98,GUAM,GU,Territory,
+99,PUERTO RICO,PR,Territory,
+81,LAKE ST CLAIR,,Water,
+83,GUAM WATERS,,Water,
+84,HAWAII WATERS,,Water,
+85,GULF OF MEXICO,,Water,
+86,E PACIFIC,,Water,
+87,ATLANTIC SOUTH,,Water,
+88,ATLANTIC NORTH,,Water,
+89,GULF OF ALASKA,,Water,
+90,LAKE HURON,,Water,
+91,LAKE MICHIGAN,,Water,
+92,LAKE SUPERIOR,,Water,
+93,ST LAWRENCE R,,Water,
+94,LAKE ONTARIO,,Water,
+95,LAKE ERIE,,Water,

@@ -1,0 +1,34 @@
+# Raw NOAA downloads and anything derived from them
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Python virtual environments and caches
+.venv/
+venv/
+env/
+__pycache__/
+*.pyc
+
+# Generated outputs
+output/
+
+# Editor / OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.part
+
+# RStudio and Quarto
+.Rproj.user/
+.Rhistory
+.RData
+report/.quarto/
+report/*_files/
+report/report.pdf
+report/report.typ
+
+/.quarto/
+**/*.quarto_ipynb

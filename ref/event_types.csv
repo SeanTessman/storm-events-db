@@ -1,0 +1,56 @@
+event_type,nws_designator,category
+Thunderstorm Wind,C,Convective
+Hail,C,Convective
+Tornado,C,Convective
+Funnel Cloud,C,Convective
+Lightning,C,Convective
+Heavy Rain,C,Convective
+Dust Devil,C,Convective
+Flash Flood,C,Flood
+Flood,C,Flood
+Debris Flow,C,Flood
+Lakeshore Flood,Z,Flood
+Coastal Flood,Z,Coastal
+Storm Surge/Tide,Z,Coastal
+High Surf,Z,Coastal
+Rip Current,Z,Coastal
+Sneakerwave,Z,Coastal
+Astronomical Low Tide,Z,Coastal
+Seiche,Z,Coastal
+Tsunami,Z,Coastal
+Winter Weather,Z,Winter
+Winter Storm,Z,Winter
+Heavy Snow,Z,Winter
+Blizzard,Z,Winter
+Ice Storm,Z,Winter
+Lake-Effect Snow,Z,Winter
+Sleet,Z,Winter
+Avalanche,Z,Winter
+Extreme Cold/Wind Chill,Z,Cold
+Cold/Wind Chill,Z,Cold
+Frost/Freeze,Z,Cold
+Heat,Z,Heat
+Excessive Heat,Z,Heat
+Drought,Z,Drought & Fire
+Wildfire,Z,Drought & Fire
+High Wind,Z,Wind
+Strong Wind,Z,Wind
+Dense Fog,Z,Visibility & Air Quality
+Freezing Fog,Z,Visibility & Air Quality
+Dense Smoke,Z,Visibility & Air Quality
+Dust Storm,Z,Visibility & Air Quality
+Volcanic Ash,Z,Visibility & Air Quality
+Volcanic Ashfall,Z,Visibility & Air Quality
+Hurricane (Typhoon),Z,Tropical
+Tropical Storm,Z,Tropical
+Tropical Depression,Z,Tropical
+Marine Thunderstorm Wind,M,Marine
+Marine High Wind,M,Marine
+Marine Strong Wind,M,Marine
+Marine Hail,M,Marine
+Marine Lightning,M,Marine
+Marine Dense Fog,M,Marine
+Marine Hurricane/Typhoon,M,Marine
+Marine Tropical Storm,M,Marine
+Marine Tropical Depression,M,Marine
+Waterspout,M,Marine
